@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La présentation - Cartes flash</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .title {
+            text-align: center;
+            color: #2d3748;
+            margin: 30px 0;
+            font-size: 32px;
+            font-weight: 600;
+        }
+        /* 功能按钮组 */
+        .control-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .control-btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 8px;
+            background-color: #38b2ac;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        .control-btn:hover {
+            background-color: #319795;
+        }
+        /* 计数显示 */
+        .count-display {
+            font-size: 18px;
+            color: #2d3748;
+            margin-bottom: 30px;
+            padding: 10px 20px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        /* 闪卡容器 */
+        .cards-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 25px;
+            width: 100%;
+            max-width: 1200px;
+            margin-bottom: 40px;
+        }
+        /* 闪卡容器（包含卡片+按钮） */
+        .card-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        /* 闪卡样式 */
+        .card {
+            perspective: 1500px;
+            width: 100%;
+            height: 160px;
+            cursor: pointer;
+            opacity: 1;
+            transition: all 0.5s ease; /* 统一过渡效果 */
+        }
+        /* 记住后的样式：变暗+降低饱和度 */
+        .card.remembered {
+            opacity: 0.5;
+            filter: grayscale(70%);
+            cursor: not-allowed;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            border-radius: 12px;
+        }
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            text-align: center;
+        }
+        .card-front {
+            background-color: #4299e1;
+            color: white;
+        }
+        .card-back {
+            background-color: white;
+            color: #333;
+            transform: rotateY(180deg);
+            border: 2px solid #eee;
+        }
+        .hanzi {
+            font-size: 30px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            /* 处理多字词汇换行 */
+            white-space: normal;
+            line-height: 1.2;
+        }
+        .pinyin {
+            font-size: 16px;
+            color: #4a5568;
+            margin-bottom: 6px;
+        }
+        .french {
+            font-size: 14px;
+            color: #2d3748;
+            font-style: italic;
+            line-height: 1.3;
+        }
+        /* 记住了按钮 */
+        .remember-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background-color: #48bb78;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+            width: 100px;
+            flex-shrink: 0;
+        }
+        .remember-btn:hover {
+            background-color: #38a169;
+        }
+        /* 已记住的按钮样式 */
+        .remember-btn.remembered {
+            background-color: #718096;
+            cursor: not-allowed;
+        }
+        /* 分页控制 */
+        .pagination {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .page-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            background-color: #4299e1;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .page-btn:disabled {
+            background-color: #cbd5e0;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">La présentation</h1>
+    
+    <!-- 功能按钮组 -->
+    <div class="control-group">
+        <button class="control-btn" id="flipAllBtn">全部翻面</button>
+        <button class="control-btn" id="shuffleBtn">打乱顺序</button>
+        <button class="control-btn" id="resetAllBtn">全部重置</button>
+    </div>
+    
+    <!-- 记住计数显示 -->
+    <div class="count-display">
+        已记住：<span id="rememberedCount">0</span> / <span id="totalCount">37</span> 个生词
+    </div>
+    
+    <!-- 闪卡容器 -->
+    <div class="cards-container" id="cardsContainer"></div>
+    
+    <!-- 分页按钮 -->
+    <div class="pagination">
+        <button class="page-btn" id="prevPageBtn" disabled>上一页</button>
+        <button class="page-btn" id="nextPageBtn" disabled>下一页</button>
+    </div>
+
+    <script>
+        // 生词数据（精准匹配指定词汇、拼音、法语翻译）
+        const vocabData = [
+            { hanzi: "叫", pinyin: "jiào", french: "Appeler, s’appeler" },
+            { hanzi: "名字", pinyin: "míngzi", french: "Le nom et le prénom" },
+            { hanzi: "哪", pinyin: "nǎ", french: "Quel, où" },
+            { hanzi: "人", pinyin: "rén", french: "Personne" },
+            { hanzi: "国", pinyin: "guó", french: "Un pays" },
+            { hanzi: "的", pinyin: "de", french: "De" },
+            { hanzi: "今年", pinyin: "jīnnián", french: "Cette année" },
+            { hanzi: "岁", pinyin: "suì", french: "an pour indiquer l’âge" },
+            { hanzi: "多", pinyin: "duō", french: "Plus" },
+            { hanzi: "大", pinyin: "dà", french: "Grand (surface et âge)" },
+            { hanzi: "俄罗斯人", pinyin: "éluósīrén", french: "Russe" },
+            { hanzi: "日本人", pinyin: "rìběnrén", french: "Japonais" },
+            { hanzi: "老师", pinyin: "lǎoshī", french: "professeur" },
+            { hanzi: "贵姓", pinyin: "guìxìng", french: "formule pour demander le nom de famille" },
+            { hanzi: "我", pinyin: "wǒ", french: "je" },
+            { hanzi: "你", pinyin: "nǐ", french: "tu" },
+            { hanzi: "您", pinyin: "nín", french: "vous (singulier)" },
+            { hanzi: "他", pinyin: "tā", french: "il" },
+            { hanzi: "她", pinyin: "tā", french: "elle" },
+            { hanzi: "不客气", pinyin: "búkèqi", french: "De rien" },
+            { hanzi: "西班牙", pinyin: "Xībānyá", french: "Espagne" },
+            { hanzi: "学生", pinyin: "xuéshēng", french: "élève" },
+            { hanzi: "欢迎", pinyin: "huānyíng", french: "bienvenue" },
+            { hanzi: "来", pinyin: "lái", french: "venir" },
+            { hanzi: "参加", pinyin: "cānjiā", french: "participer" },
+            { hanzi: "夏令营", pinyin: "xiàlìngyíng", french: "camp d’été" },
+            { hanzi: "大学", pinyin: "dàxué", french: "université" },
+            { hanzi: "志愿者", pinyin: "zhìyuànzhě", french: "bénévole" },
+            { hanzi: "很", pinyin: "hěn", french: "très" },
+            { hanzi: "高兴", pinyin: "gāoxìng", french: "content" },
+            { hanzi: "认识", pinyin: "rènshi", french: "connaître (une personne)" },
+            { hanzi: "走", pinyin: "zǒu", french: "marcher" },
+            { hanzi: "去", pinyin: "qù", french: "aller à" }
+        ];
+
+        // 全局变量
+        const PAGE_SIZE = 30; // 每页30个，37个词汇自动分2页（第1页30个，第2页7个）
+        let currentPage = 1;
+        let shuffledData = [...vocabData];
+        let rememberedSet = new Set();
+        let totalVocabCount = vocabData.length;
+        
+        // DOM元素
+        const cardsContainer = document.getElementById('cardsContainer');
+        const flipAllBtn = document.getElementById('flipAllBtn');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const resetAllBtn = document.getElementById('resetAllBtn');
+        const prevPageBtn = document.getElementById('prevPageBtn');
+        const nextPageBtn = document.getElementById('nextPageBtn');
+        const rememberedCountElem = document.getElementById('rememberedCount');
+        const totalCountElem = document.getElementById('totalCount');
+        
+        // 初始化总数显示
+        totalCountElem.textContent = totalVocabCount;
+
+        // 生成闪卡HTML
+        function createCard(vocab, index) {
+            const cardId = `card-${index}`;
+            const isRemembered = rememberedSet.has(index) ? 'remembered' : '';
+            
+            return `
+                <div class="card-wrapper">
+                    <div class="card ${isRemembered}" id="${cardId}" data-index="${index}">
+                        <div class="card-inner">
+                            <div class="card-front">
+                                <div class="hanzi">${vocab.hanzi}</div>
+                            </div>
+                            <div class="card-back">
+                                <div class="pinyin">${vocab.pinyin}</div>
+                                <div class="french">${vocab.french}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="remember-btn ${isRemembered}" data-index="${index}">记住了</button>
+                </div>
+            `;
+        }
+
+        // 渲染当前页卡片
+        function renderCards() {
+            const startIndex = (currentPage - 1) * PAGE_SIZE;
+            const endIndex = Math.min(startIndex + PAGE_SIZE, shuffledData.length);
+            const currentPageData = shuffledData.slice(startIndex, endIndex);
+            
+            cardsContainer.innerHTML = '';
+            currentPageData.forEach((vocab, localIndex) => {
+                const globalIndex = startIndex + localIndex;
+                cardsContainer.innerHTML += createCard(vocab, globalIndex);
+            });
+            
+            bindCardEvents();
+            
+            // 更新分页按钮状态
+            prevPageBtn.disabled = currentPage === 1;
+            nextPageBtn.disabled = endIndex >= shuffledData.length;
+        }
+
+        // 绑定卡片相关事件
+        function bindCardEvents() {
+            // 卡片翻转事件（已记住的卡片禁止翻转）
+            document.querySelectorAll('.card').forEach(card => {
+                card.addEventListener('click', function(e) {
+                    if (!this.classList.contains('remembered') && !e.target.classList.contains('remember-btn')) {
+                        this.classList.toggle('flipped');
+                    }
+                });
+            });
+            
+            // 记住了按钮事件
+            document.querySelectorAll('.remember-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    
+                    // 避免重复点击
+                    if (rememberedSet.has(index)) return;
+                    
+                    rememberedSet.add(index);
+                    
+                    // 给卡片添加记住样式（变暗）
+                    const card = document.getElementById(`card-${index}`);
+                    if (card) {
+                        card.classList.add('remembered');
+                    }
+                    
+                    // 按钮样式变化（变灰）
+                    this.classList.add('remembered');
+                    
+                    // 更新计数显示
+                    updateRememberedCount();
+                });
+            });
+        }
+
+        // 更新记住计数
+        function updateRememberedCount() {
+            rememberedCountElem.textContent = rememberedSet.size;
+        }
+
+        // 全部翻面（仅翻未记住的卡片）
+        function flipAllCards() {
+            document.querySelectorAll('.card:not(.remembered)').forEach(card => {
+                card.classList.toggle('flipped');
+            });
+        }
+
+        // 打乱顺序
+        function shuffleCards() {
+            for (let i = shuffledData.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledData[i], shuffledData[j]] = [shuffledData[j], shuffledData[i]];
+            }
+            currentPage = 1; // 回到第一页
+            renderCards();
+        }
+
+        // 全部重置（清除记住状态，恢复卡片样式）
+        function resetAllCards() {
+            rememberedSet.clear();
+            // 移除所有记住和翻转样式
+            document.querySelectorAll('.card').forEach(card => {
+                card.classList.remove('flipped');
+                card.classList.remove('remembered');
+            });
+            // 恢复按钮样式
+            document.querySelectorAll('.remember-btn').forEach(btn => {
+                btn.classList.remove('remembered');
+            });
+            updateRememberedCount();
+            renderCards();
+        }
+
+        // 上一页
+        function goToPrevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderCards();
+            }
+        }
+
+        // 下一页
+        function goToNextPage() {
+            const maxPage = Math.ceil(shuffledData.length / PAGE_SIZE);
+            if (currentPage < maxPage) {
+                currentPage++;
+                renderCards();
+            }
+        }
+
+        // 绑定全局按钮事件
+        flipAllBtn.addEventListener('click', flipAllCards);
+        shuffleBtn.addEventListener('click', shuffleCards);
+        resetAllBtn.addEventListener('click', resetAllCards);
+        prevPageBtn.addEventListener('click', goToPrevPage);
+        nextPageBtn.addEventListener('click', goToNextPage);
+
+        // 初始化渲染
+        renderCards();
+    </script>
+</body>
+</html>
